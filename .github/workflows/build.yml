@@ -1,0 +1,49 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  NDK_VERSION: "27.0.12077973"
+  ANDROID_ABI: arm64-v8a
+  ANDROID_PLATFORM: android-28
+
+jobs:
+  build:
+    name: Build libjade_bedrock.so (arm64-v8a)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: |
+          sdkmanager --install "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Configure
+        run: |
+          cmake -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI="$ANDROID_ABI" \
+            -DANDROID_PLATFORM="$ANDROID_PLATFORM"
+
+      - name: Build
+        run: cmake --build build --parallel "$(nproc)"
+
+      - name: Verify artifact
+        run: file build/libjade_bedrock.so
+
+      - name: Upload .so
+        uses: actions/upload-artifact@v4
+        with:
+          name: libjade_bedrock-arm64-v8a
+          path: build/libjade_bedrock.so
+          if-no-files-found: error
